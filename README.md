@@ -10,6 +10,12 @@ This guide walks you through one-time setup. Plan on about 30 minutes the first 
 
 ## Before you start
 
+### A Parse.ly Data Pipeline subscription
+
+This plugin reads your data from the **Parse.ly Data Pipeline**, a paid Parse.ly add-on. An active Data Pipeline subscription is required: without one there's no data bucket for the plugin to connect to, and Parse.ly can't issue you the access credentials that setup needs.
+
+If you're not sure whether your plan includes the Data Pipeline, ask your Parse.ly contact (or `support@parsely.com`) before you start. If you'd like to add it, they can walk you through the options.
+
 ### Your computer
 
 This first release supports:
@@ -34,7 +40,7 @@ You'll be running a few commands in the Terminal app. If you've never used Termi
 
 ### What setup will ask for
 
-You'll need three pieces of information from your Parse.ly contact. Email them ahead of time and ask for **"Data Pipeline access credentials."**
+You'll need three pieces of information from your Parse.ly contact. Email them ahead of time and ask for **"Data Pipeline access credentials."** Parse.ly issues these only for sites with an active Data Pipeline subscription, so make sure the Data Pipeline is part of your plan before you reach out.
 
 | What you'll need | What it is |
 |---|---|
