@@ -1,7 +1,7 @@
 """Unit tests for refresh_cache.py.
 
 Run from the repo root:
-    python3 plugin/scripts/test_refresh_cache.py
+    python3 scripts/test_refresh_cache.py
 
 Stdlib only on purpose, matching the rest of the project.
 """
@@ -82,6 +82,32 @@ class ClearDirTest(unittest.TestCase):
             self.assertTrue(f.exists())
 
 
+class ClearFileTest(unittest.TestCase):
+    def test_removes_file_and_reports_bytes(self):
+        with tempfile.TemporaryDirectory() as td:
+            f = Path(td) / "catalog.duckdb"
+            f.write_bytes(b"x" * 512)
+            ok, freed = refresh_cache.clear_file(f)
+            self.assertTrue(ok)
+            self.assertEqual(freed, 512)
+            self.assertFalse(f.exists())
+
+    def test_returns_false_when_missing(self):
+        with tempfile.TemporaryDirectory() as td:
+            ok, freed = refresh_cache.clear_file(Path(td) / "nope.db")
+            self.assertFalse(ok)
+            self.assertEqual(freed, 0)
+
+    def test_returns_false_when_path_is_a_directory(self):
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td) / "subdir"
+            d.mkdir()
+            ok, freed = refresh_cache.clear_file(d)
+            self.assertFalse(ok)
+            self.assertEqual(freed, 0)
+            self.assertTrue(d.exists())
+
+
 class FmtSizeTest(unittest.TestCase):
     def test_bytes(self):
         self.assertEqual(refresh_cache._fmt_size(0), "0 B")
@@ -108,16 +134,17 @@ class FmtSizeTest(unittest.TestCase):
 
 
 class MainTest(unittest.TestCase):
-    def _fake_homes(self, td: Path) -> dict:
+    def _fake_env(self, td: Path) -> dict:
+        """Return env vars pointing config at td/config and lake at td/lake."""
         return {
             "XDG_CONFIG_HOME": str(td / "config"),
-            "XDG_CACHE_HOME": str(td / "cache"),
+            "AGENTIC_ANALYTICS_DATA_DIR": str(td / "lake"),
         }
 
     def test_exits_nonzero_when_no_bucket_json(self):
         with tempfile.TemporaryDirectory() as td:
             tdp = Path(td)
-            env = self._fake_homes(tdp)
+            env = self._fake_env(tdp)
             with mock.patch.dict(os.environ, env, clear=False):
                 buf_out, buf_err = io.StringIO(), io.StringIO()
                 with redirect_stdout(buf_out), redirect_stderr(buf_err):
@@ -125,28 +152,34 @@ class MainTest(unittest.TestCase):
                 self.assertEqual(rc, 1)
                 self.assertIn("init", buf_err.getvalue())
 
-    def test_clears_dpl_and_duckdb_for_configured_customer(self):
+    def test_clears_dpl_events_and_catalog_for_configured_customer(self):
         with tempfile.TemporaryDirectory() as td:
             tdp = Path(td)
-            env = self._fake_homes(tdp)
+            env = self._fake_env(tdp)
 
+            # Write bucket.json so main() can read the customer name.
             cfg_dir = tdp / "config" / "agentic-analytics"
             cfg_dir.mkdir(parents=True)
             (cfg_dir / "bucket.json").write_text(
                 json.dumps({"bucket": "parsely-dw-acme", "cache_dir": "acme"})
             )
 
-            dpl = tdp / "cache" / "agentic-analytics" / "dpl" / "acme" / "2026" / "05" / "14"
-            dpl.mkdir(parents=True)
-            (dpl / "evt.gz").write_bytes(b"z" * 1024)
+            # Fake DPL events tree under the lake root.
+            lake_root = tdp / "lake"
+            dpl_events = lake_root / "dpl" / "events" / "site=blog.acme.com" / "day=2026-05-14"
+            dpl_events.mkdir(parents=True)
+            (dpl_events / "part0.parquet").write_bytes(b"z" * 1024)
 
-            other = tdp / "cache" / "agentic-analytics" / "dpl" / "other-customer"
+            # Fake catalog file and its WAL sidecar.
+            catalog = lake_root / "catalog.duckdb"
+            catalog.write_bytes(b"w" * 2048)
+            catalog_wal = lake_root / "catalog.duckdb.wal"
+            catalog_wal.write_bytes(b"v" * 256)
+
+            # A sibling directory that should NOT be touched.
+            other = lake_root / "other-data"
             other.mkdir(parents=True)
-            (other / "evt.gz").write_bytes(b"q" * 10)
-
-            duckdb = tdp / "cache" / "agentic-analytics" / "duckdb-tmp"
-            duckdb.mkdir(parents=True)
-            (duckdb / "scratch.db").write_bytes(b"w" * 2048)
+            (other / "keep.txt").write_bytes(b"q" * 10)
 
             with mock.patch.dict(os.environ, env, clear=False):
                 buf_out = io.StringIO()
@@ -154,30 +187,40 @@ class MainTest(unittest.TestCase):
                     rc = refresh_cache.main()
                 self.assertEqual(rc, 0)
 
-            self.assertFalse((tdp / "cache" / "agentic-analytics" / "dpl" / "acme").exists())
-            self.assertFalse(duckdb.exists())
-            # Other customers are untouched.
+            # dpl/events subtree cleared.
+            self.assertFalse((lake_root / "dpl" / "events").exists())
+            # catalog.duckdb cleared.
+            self.assertFalse(catalog.exists())
+            # catalog.duckdb.wal sidecar cleared.
+            self.assertFalse(catalog_wal.exists())
+            # Unrelated sibling untouched.
             self.assertTrue(other.exists())
-            self.assertTrue((other / "evt.gz").exists())
+            self.assertTrue((other / "keep.txt").exists())
+            # Config untouched.
+            self.assertTrue((cfg_dir / "bucket.json").exists())
 
             output = buf_out.getvalue()
             # Reports the customer scope.
             self.assertIn("Cleared cache for 'acme'", output)
-            # Reports total bytes freed (1024 dpl + 2048 duckdb = 3072 B = 3.0 KB).
-            self.assertIn("Freed: 3.0 KB", output)
-            # Lists both paths cleared.
-            self.assertIn("dpl/acme", output)
-            self.assertIn("duckdb-tmp", output)
+            # Reports total bytes freed (1024 dpl + 2048 catalog + 256 wal = 3328 B = 3.25 KB... but
+            # _fmt_size divides by 1024 twice: 3328/1024 = 3.25 KB -> "3.2 KB" due to f"{n:.1f}").
+            self.assertIn("Freed: 3.2 KB", output)
+            # Lists all three paths cleared.
+            self.assertIn("dpl/events", output)
+            self.assertIn("catalog.duckdb", output)
+            self.assertIn("catalog.duckdb.wal", output)
 
-    def test_runs_clean_when_caches_already_gone(self):
+    def test_runs_clean_when_lake_already_empty(self):
         with tempfile.TemporaryDirectory() as td:
             tdp = Path(td)
-            env = self._fake_homes(tdp)
+            env = self._fake_env(tdp)
             cfg_dir = tdp / "config" / "agentic-analytics"
             cfg_dir.mkdir(parents=True)
             (cfg_dir / "bucket.json").write_text(
                 json.dumps({"cache_dir": "acme"})
             )
+            # Lake root exists but dpl/events and catalog.duckdb do not.
+            (tdp / "lake").mkdir(parents=True)
             with mock.patch.dict(os.environ, env, clear=False):
                 buf_out = io.StringIO()
                 with redirect_stdout(buf_out):

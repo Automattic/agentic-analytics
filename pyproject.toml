@@ -1,0 +1,17 @@
+[project]
+name = "agentic-analytics"
+version = "0.1.0"
+description = "Parse.ly agentic-analytics reports over a local DuckDB parquet data lake."
+requires-python = ">=3.9"
+# duckdb is a real runtime dependency: the data layer (scripts/db/lib/catalog.py)
+# imports it to query the parquet lake, and the tests exercise that path.
+# The report logic itself (staircase.py, etc.) stays stdlib-only.
+dependencies = [
+    "duckdb>=1.0",
+]
+
+[tool.uv]
+# No installable package layout (scripts are loose modules under scripts/ and
+# skills/*/scripts); this is a dependency-only ("virtual") project so `uv run`
+# and `uv sync` provision duckdb without trying to build the project.
+package = false

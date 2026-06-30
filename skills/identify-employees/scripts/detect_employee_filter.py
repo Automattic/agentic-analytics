@@ -1,19 +1,16 @@
 #!/usr/bin/env python3
-"""Detect employee-traffic tagging in cached DPL events.
+"""Detect employee-traffic tagging in DPL lake events.
 
-Scans recent gzipped DPL events for `extra_data` keys matching the
+Queries the DuckDB parquet lake for `extra_data` keys matching the
 internal-traffic whitelist. Auto-writes the discovered filter into
 bucket.json when (a) the key matches the whitelist, (b) the value is
 boolean-ish, and (c) the tagged share is between 0.1% and 25% of sampled
 pageviews. Ambiguous setups are a silent no-op.
-
-Stdlib-only on purpose so we can throw it away cheaply.
 """
 from __future__ import annotations
 
 import argparse
 import datetime as dt
-import gzip
 import json
 import os
 import sys
@@ -51,50 +48,27 @@ def _is_truthy(value: Any) -> bool:
 
 
 def collect_extra_data_stats(
-    cache_dir: str, max_files: Optional[int] = None
+    con, site: Optional[str] = None, view: str = "dpl_events"
 ) -> Tuple[Counter, int]:
-    """Walk gzipped DPL events under cache_dir, return ((key, value-json) -> count, total pageviews).
-
-    Most recent files first; max_files caps the read for speed.
-    """
-    files = []
-    for root, _, fns in os.walk(cache_dir):
-        for fn in fns:
-            if fn.endswith(".gz"):
-                files.append(os.path.join(root, fn))
-    files.sort(reverse=True)
-    if max_files:
-        files = files[:max_files]
-
+    """Count (key, json_value) pairs in extra_data across pageviews. site=None scans all."""
+    where = "action = 'pageview'"
+    params = []
+    if site:
+        where += " AND site = ?"
+        params.append(site)
+    cur = con.execute(f"SELECT extra_data FROM {view} WHERE {where}", params)
     counts: Counter = Counter()
     total = 0
-    for path in files:
+    for (ed_str,) in cur.fetchall():
+        total += 1
         try:
-            with gzip.open(path, "rt", encoding="utf-8") as fh:
-                for line in fh:
-                    line = line.strip()
-                    if not line:
-                        continue
-                    try:
-                        ev = json.loads(line)
-                    except Exception:
-                        continue
-                    if ev.get("action") != "pageview":
-                        continue
-                    total += 1
-                    ed = ev.get("extra_data")
-                    if not isinstance(ed, dict):
-                        continue
-                    for k, v in ed.items():
-                        if not isinstance(k, str):
-                            continue
-                        try:
-                            v_json = json.dumps(v, sort_keys=True)
-                        except (TypeError, ValueError):
-                            continue
-                        counts[(k, v_json)] += 1
-        except OSError:
+            ed = json.loads(ed_str) if isinstance(ed_str, str) else ed_str
+        except Exception:
+            ed = None
+        if not isinstance(ed, dict):
             continue
+        for k, v in ed.items():
+            counts[(k, json.dumps(v))] += 1
     return counts, total
 
 
@@ -196,18 +170,19 @@ def clear_filter_from_bucket_config(bucket_config_path: str) -> bool:
 
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("--cache-dir", default=None,
-                   help="Directory containing gzipped DPL event files (recursive). Required unless --clear is set.")
+    p.add_argument("--site", default=None,
+                   help="Optional: limit scan to a single site (apikey). Omit to scan all sites.")
+    p.add_argument("--catalog", default=None,
+                   help="Path to the DuckDB catalog directory (lake root). "
+                        "Defaults to the standard lake root inferred from the environment.")
     p.add_argument("--bucket-config", required=True,
                    help="Path to bucket.json (read for current state, written when a filter is detected).")
-    p.add_argument("--max-files", type=int, default=200,
-                   help="Maximum number of .gz files to scan, most-recent-first. Default 200.")
     p.add_argument("--clear", action="store_true",
                    help="Remove any existing employee_filter (and the employee_filter_checked flag) "
                         "from bucket.json and exit without scanning.")
     p.add_argument("--quiet", action="store_true",
                    help="Suppress all stdout. Used by /agentic-analytics:staircase to run detection "
-                        "silently the first time the cache is populated.")
+                        "silently the first time the lake is populated.")
     args = p.parse_args(argv)
 
     if not os.path.isfile(args.bucket_config):
@@ -224,23 +199,30 @@ def main(argv=None) -> int:
                 print("No employee_filter was set; nothing to clear.")
         return 0
 
-    if not args.cache_dir:
-        print("--cache-dir is required unless --clear is set.", file=sys.stderr)
-        return 1
+    # Import catalog here (not at module level) so the script remains importable
+    # in test contexts where sys.path is set up just before import.
+    try:
+        import catalog as _catalog
+    except ImportError:
+        # Allow callers to have catalog on sys.path via the standard lake lib path.
+        scripts_db_lib = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)),
+            os.pardir, os.pardir, os.pardir, "scripts", "db", "lib",
+        )
+        sys.path.insert(0, os.path.normpath(scripts_db_lib))
+        import catalog as _catalog  # type: ignore
 
-    if not os.path.isdir(args.cache_dir):
-        # No cache yet – don't mark as checked; staircase will retry on a later run.
-        if not args.quiet:
-            print(f"Cache directory not found: {args.cache_dir}. "
-                  f"Run /agentic-analytics:staircase or /agentic-analytics:refresh-cache "
-                  f"to populate it first.", file=sys.stderr)
-        return 1
+    from pathlib import Path
+    root = Path(args.catalog) if args.catalog else None
+    con = _catalog.connect(root)
+    _catalog.ensure_view(con, "dpl", "events", root=root)
 
-    counts, total = collect_extra_data_stats(args.cache_dir, max_files=args.max_files)
+    counts, total = collect_extra_data_stats(con, site=args.site)
     if total == 0:
-        # No events in cache yet – don't mark as checked.
+        # No events in lake yet – don't mark as checked.
         if not args.quiet:
-            print(f"No pageview events found in {args.cache_dir}. "
+            site_msg = f" for site {args.site!r}" if args.site else ""
+            print(f"No pageview events found in the lake{site_msg}. "
                   f"Run /agentic-analytics:staircase or /agentic-analytics:refresh-cache first.",
                   file=sys.stderr)
         return 0

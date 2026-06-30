@@ -19,7 +19,7 @@ You are a pipe, not an analyst. The customer reads the report directly.
 
    - `bucket`: S3 bucket holding the customer's DPL events.
    - `profile`: AWS profile to authenticate with.
-   - `cache_dir`: subdirectory under `${XDG_CACHE_HOME:-~/.cache}/agentic-analytics/dpl/` for the events cache (e.g. `acme`).
+   - `cache_dir`: a slug used to identify the customer's data and name output files (e.g. `acme`).
    - `employee_filter` (optional): `{ "extra_data_key": "...", "extra_data_value": ... }`. Written by the auto-detection in step 3 (or a manual `/agentic-analytics:identify-employees` run) when an unambiguous employee-traffic tag was found. If present, pass it through to `staircase.py` (step 4); the report excludes those events and renders a one-line note up top.
    - `employee_filter_checked` (optional): boolean flag set after employee-traffic detection has run at least once against a populated cache. Step 3 below uses this to decide whether to run a first-time auto-detect.
    - `join_id_key` (optional): the URL query parameter the customer carries in email-campaign links to identify each recipient (e.g. `"pid"`). When set, cohort CSVs gain a column with that name, populated from the query string of any pageview where the parameter appears. The customer joins the cohort back to their CRM list on that column. If present, pass it through to `staircase.py` (step 4) as `--join-id-key <value>`.
@@ -33,10 +33,11 @@ You are a pipe, not an analyst. The customer reads the report directly.
 
 2. **Try to ensure a full 60 days of coverage, then compute windows from what's actually on disk.** The DPL pull is incremental, and a customer's cache may start well after the date the slash command was invoked. Using a fixed `today - 30d` window can land the prior window entirely before the data starts, producing a report where every prior count is 0 and every row is labeled "new". Always anchor on what's on disk.
 
-   First, attempt to pull the target 60-day range. `pull_dpl.py` is incremental: it checks the local cache for each day and only fetches missing days, so already-cached customers pay milliseconds, fresh onboards pay the full pull once.
+   First, attempt to pull the target 60-day range. `pull_parsely_dpl.py` is incremental: it checks the lake for each day's parquet partition and only fetches missing days, so already-synced customers pay milliseconds, fresh onboards pay the full pull once.
+
+   When `$ARGUMENTS` is non-empty (single-site mode), pass `--site <site-id>` so only that site's partition is synced. When `$ARGUMENTS` is empty (all-sites mode), omit `--site` so the full bucket is synced.
 
    ```bash
-   cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/agentic-analytics/dpl/<cache_dir>"
    # Target range: 60 days ending yesterday. Use Python for cross-platform date math.
    read target_start target_end < <(python3 -c "
    from datetime import date, timedelta
@@ -44,21 +45,46 @@ You are a pipe, not an analyst. The customer reads the report directly.
    end = date.today() - timedelta(days=1)
    print(start.strftime('%Y-%m-%d'), end.strftime('%Y-%m-%d'))
    ")
-   python3 "${CLAUDE_PLUGIN_ROOT:-plugin}/skills/staircase-report/scripts/pull_dpl.py" \
-     --cache-dir <cache_dir> --bucket <bucket> --profile <profile> \
-     --start "$target_start" --end "$target_end" || true
+   # Single-site pull (when site-id provided):
+   python3 "${CLAUDE_PLUGIN_ROOT:-plugin}/scripts/db/pull_parsely_dpl.py" \
+     --bucket <bucket> --site <site-id> \
+     --start "$target_start" --end "$target_end" \
+     [--profile <profile>] || true
+   # All-sites pull (when no site-id):
+   python3 "${CLAUDE_PLUGIN_ROOT:-plugin}/scripts/db/pull_parsely_dpl.py" \
+     --bucket <bucket> \
+     --start "$target_start" --end "$target_end" \
+     [--profile <profile>] || true
    ```
 
-   The trailing `|| true` is intentional: don't fail the report on auth lapse, S3 hiccup, or no-such-day. Fall through to whatever's cached. `pull_dpl.py` defaults `--prefix` to `events/`, which matches every Parse.ly customer bucket; no need to pass it explicitly.
+   The trailing `|| true` is intentional: don't fail the report on auth lapse, S3 hiccup, or no-such-day. Fall through to whatever's in the lake.
 
-   Then probe the cache for days with at least one `.gz` file (empty directories from partial pulls don't count) and split the available span into two equal-size windows:
+   Then probe the catalog for the earliest and latest day available, split the available span into two equal-size windows. In single-site mode filter by `site`; in all-sites mode query the whole lake:
 
    ```bash
-   days=$(find "$cache_dir" -name '*.gz' -type f 2>/dev/null | \
-     sed -E "s|.*/([0-9]{4})/([0-9]{2})/([0-9]{2})/.*|\1-\2-\3|" | sort -u)
-   if [ -z "$days" ]; then echo "ERROR: no .gz files found under $cache_dir" >&2; exit 1; fi
-   earliest=$(echo "$days" | head -1)
-   latest=$(echo "$days" | tail -1)
+   # Single-site catalog probe:
+   read earliest latest < <(python3 -c "
+   import sys; sys.path.insert(0, '${CLAUDE_PLUGIN_ROOT:-plugin}/scripts/db/lib')
+   import catalog
+   con = catalog.connect()
+   catalog.ensure_view(con, 'dpl', 'events')
+   row = con.execute(\"SELECT min(day), max(day) FROM dpl_events WHERE site = '<site-id>'\").fetchone()
+   if row[0] is None: sys.exit(1)
+   print(row[0], row[1])
+   ")
+
+   # All-sites catalog probe:
+   read earliest latest < <(python3 -c "
+   import sys; sys.path.insert(0, '${CLAUDE_PLUGIN_ROOT:-plugin}/scripts/db/lib')
+   import catalog
+   con = catalog.connect()
+   catalog.ensure_view(con, 'dpl', 'events')
+   row = con.execute('SELECT min(day), max(day) FROM dpl_events').fetchone()
+   if row[0] is None: sys.exit(1)
+   print(row[0], row[1])
+   ")
+
+   if [ -z "$earliest" ]; then echo "ERROR: no data found in catalog for the requested site/bucket" >&2; exit 1; fi
 
    # Compute window in Python for cross-platform date arithmetic.
    # Prefer 30/30; fall back to N/N where 2N fits the available span.
@@ -70,7 +96,7 @@ You are a pipe, not an analyst. The customer reads the report directly.
    available = (latest - earliest).days + 1
    window = 30 if available >= 60 else available // 2
    if window < 1:
-       sys.stderr.write(f'ERROR: not enough cache coverage (only {available} day(s))\n')
+       sys.stderr.write(f'ERROR: not enough catalog coverage (only {available} day(s))\n')
        sys.exit(1)
    current_end = latest
    current_start = latest - timedelta(days=window - 1)
@@ -97,10 +123,12 @@ You are a pipe, not an analyst. The customer reads the report directly.
    if ! python3 -c "import json,sys; sys.exit(0 if json.load(open('${XDG_CONFIG_HOME:-$HOME/.config}/agentic-analytics/bucket.json')).get('employee_filter_checked') else 1)" 2>/dev/null; then
      python3 "${CLAUDE_PLUGIN_ROOT:-plugin}/skills/identify-employees/scripts/detect_employee_filter.py" \
        --bucket-config "${XDG_CONFIG_HOME:-$HOME/.config}/agentic-analytics/bucket.json" \
-       --cache-dir "$cache_dir" \
+       [--site <site-id>] \
        --quiet || true
    fi
    ```
+
+   Pass `--site <site-id>` only when `$ARGUMENTS` is non-empty (single-site mode); omit it in all-sites mode.
 
    The `|| true` is intentional: detection failures (empty cache, transient I/O) should never block the report. Re-read `bucket.json` after this step so any newly-written `employee_filter` is available for step 4.
 
@@ -109,7 +137,6 @@ You are a pipe, not an analyst. The customer reads the report directly.
    ```bash
    slug="<cache_dir>$([ -n "<site-id>" ] && echo "-<site-id>" || echo "-all")"
    python3 "${CLAUDE_PLUGIN_ROOT:-plugin}/skills/staircase-report/scripts/staircase.py" \
-     --events-dir "${XDG_CACHE_HOME:-$HOME/.cache}/agentic-analytics/dpl/<cache_dir>" \
      [--site-id <site-id>] \
      --current <current_start> <current_end> \
      --prior <prior_start> <prior_end> \
@@ -121,6 +148,8 @@ You are a pipe, not an analyst. The customer reads the report directly.
      --output-md /tmp/staircase-$slug.md \
      --output-html /tmp/staircase-$slug.html
    ```
+
+   `--events-dir` and `--cache-root` are NOT passed; `staircase.py` opens the catalog and reads events from the lake internally.
 
    `--site-label` is omitted in the public flow – reports just say "Relationship Staircase Report" at the top. Callers that want a labeled header (the dev wrapper) can still pass `--site-label "<value>"`.
 

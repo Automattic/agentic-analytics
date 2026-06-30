@@ -18,7 +18,7 @@ Terse. The detection script prints its own one-line result; output it verbatim a
 1. **Load bucket config.** Read `${XDG_CONFIG_HOME:-~/.config}/agentic-analytics/bucket.json`. It contains:
 
    - `bucket` – S3 bucket holding the customer's DPL events.
-   - `cache_dir` – subdirectory under `${XDG_CACHE_HOME:-~/.cache}/agentic-analytics/dpl/` (e.g. `acme`).
+   - `cache_dir` – a slug identifying the customer's data (e.g. `acme`).
 
    If the file is missing, tell the user to run `/agentic-analytics:init` first and stop.
 
@@ -32,15 +32,13 @@ Terse. The detection script prints its own one-line result; output it verbatim a
 
    Output the script's one-line result and stop.
 
-3. **Run detection.** Otherwise sample the cached events and write any unambiguous filter to `bucket.json`:
+3. **Run detection.** Otherwise sample events from the catalog and write any unambiguous filter to `bucket.json`. Pass `--site <site>` to scope the sample to a specific site (when the user provides one via `$ARGUMENTS`); omit it to sample across all sites:
 
    ```bash
    python3 "${CLAUDE_PLUGIN_ROOT}/skills/identify-employees/scripts/detect_employee_filter.py" \
      --bucket-config "${XDG_CONFIG_HOME:-$HOME/.config}/agentic-analytics/bucket.json" \
-     --cache-dir "${XDG_CACHE_HOME:-$HOME/.cache}/agentic-analytics/dpl/<cache_dir>"
+     [--site <site>]
    ```
-
-   Substitute `<cache_dir>` with the value from step 1.
 
 4. **Output the script's one-line result verbatim.** Three possibilities:
 

@@ -41,10 +41,22 @@ Welcoming, not robust. The user is a Parse.ly customer, so don't explain Parse.l
 
 3. **Detect platform and check prerequisites** (silent on success). Run `uname -s`, `python3 --version`, and `aws --version`. If platform is `Darwin` or Linux-family and both tools resolve, continue without comment. If platform is native Windows (no WSL) or a prerequisite is missing, surface the issue and follow the install guidance in "Cross-platform notes" below.
 
-4. **Ensure the cache directory exists** (silent). Safe to run unconditionally:
+   Also verify that DuckDB is importable (silent on success):
 
    ```bash
-   mkdir -p "${XDG_CACHE_HOME:-$HOME/.cache}/agentic-analytics/dpl"
+   python3 -c "import duckdb"
+   ```
+
+   If that fails (exit non-zero), install it before continuing:
+
+   ```bash
+   python3 -m pip install duckdb
+   ```
+
+4. **Ensure the data directory exists** (silent). Safe to run unconditionally:
+
+   ```bash
+   mkdir -p "${AGENTIC_ANALYTICS_DATA_DIR:-$HOME/.local/share/agentic-analytics}"
    ```
 
 5. **Set up AWS credentials.** Pre-set region and output format silently (idempotent – safe on re-runs):
@@ -83,11 +95,10 @@ Welcoming, not robust. The user is a Parse.ly customer, so don't explain Parse.l
 
    Wait for the user to confirm completion before continuing.
 
-6. **Verify connectivity** (silent on success). List one recent day of partitions, substituting the bucket value held from step 2 for `<bucket>`:
+6. **Verify connectivity** (silent on success). List the by-site parquet prefix, substituting the bucket value held from step 2 for `<bucket>`:
 
    ```bash
-   yesterday=$(python3 -c "from datetime import date, timedelta; print((date.today() - timedelta(days=1)).strftime('%Y/%m/%d'))")
-   aws --profile agentic-analytics s3 ls "s3://<bucket>/events/$yesterday/" | head
+   aws --profile agentic-analytics s3 ls "s3://<bucket>/by-site/" | head
    ```
 
    If files come back, continue without comment. If the listing is empty or errors, output verbatim:

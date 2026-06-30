@@ -9,6 +9,7 @@
   "skills": [
     "./skills/getting-started",
     "./skills/staircase-report",
+    "./skills/conversions-report",
     "./skills/identify-employees",
     "./skills/refresh-cache"
   ],
