@@ -1,6 +1,8 @@
 # Agentic Analytics: Getting Started
 
-Agentic Analytics lets you ask questions about your audience data in plain English, directly inside Claude Code. Instead of clicking through a dashboard, you ask Claude what you want to know, and it gives you back tables, summaries, and shareable reports.
+Agentic Analytics lets you ask questions about your audience data in plain English, directly inside your AI coding agent. Instead of clicking through a dashboard, you ask what you want to know, and you get back tables, summaries, and shareable reports.
+
+The plugin works with several coding agents. This guide's step-by-step walkthrough uses **Claude Code** (the most-tested path); if you use **Antigravity, Codex, Cursor, OpenCode, or GitHub Copilot CLI**, follow ["Other coding agents"](#other-coding-agents) for installation and then pick the walkthrough back up at Step 3.
 
 This first release connects to your **Parse.ly Data Pipeline**. Support for more data sources (Google Analytics, Jetpack Stats, your own first-party data) is on the way.
 
@@ -24,9 +26,11 @@ This first release supports:
 - **Linux** (Ubuntu 20.04+, Debian 10+, Fedora, RHEL, Alpine, and most modern distros).
 - **Windows 10 or later, via WSL** (Windows Subsystem for Linux). If you're on Windows, set up WSL first using [Microsoft's WSL guide](https://learn.microsoft.com/en-us/windows/wsl/install), then follow the Linux path below.
 
-### A paid Claude account
+### A paid Claude account (or another supported coding agent)
 
-You need a paid Claude plan: **Pro, Max, Team, Enterprise, or Console**. The free Claude.ai plan does not include access to Claude Code (the tool the plugin runs inside). If you don't have a paid plan, sign up at [claude.com](https://claude.com) before continuing.
+For the Claude Code path this guide walks through, you need a paid Claude plan: **Pro, Max, Team, Enterprise, or Console**. The free Claude.ai plan does not include access to Claude Code (the tool the plugin runs inside). If you don't have a paid plan, sign up at [claude.com](https://claude.com) before continuing.
+
+If you're installing on a different supported agent instead (see ["Other coding agents"](#other-coding-agents)), you need whatever account that agent requires; the Parse.ly prerequisites above are the same either way.
 
 ### Comfort with Terminal
 
@@ -128,6 +132,57 @@ The plugin updates automatically – when Automattic publishes a new version, Cl
 
 ---
 
+## Other coding agents
+
+The same plugin – one shared set of skills – installs on other coding agents through each agent's own install mechanism. Install with your agent's steps below, then continue at [Step 3](#step-3-run-setup). On agents without slash commands, wherever this guide says to run `/agentic-analytics:init`, just ask in chat: **"Set up agentic analytics"**.
+
+### Antigravity
+
+Install the plugin straight from the public repository:
+
+```bash
+agy plugin install https://github.com/Automattic/agentic-analytics
+```
+
+Re-run the same command to update.
+
+### Codex App and Codex CLI
+
+The plugin ships a Codex manifest, and a listing in the official Codex plugin marketplace is in progress. Once it's listed: in the Codex app, open **Plugins** and add *Agentic Analytics*; in Codex CLI, run `/plugins` and search for `agentic-analytics`. Until then, Codex can't install the plugin – watch this README for the listing announcement.
+
+### Cursor
+
+The plugin ships a Cursor manifest, and a marketplace listing is in progress. Once it's listed, install from Cursor's Agent chat:
+
+```text
+/add-plugin agentic-analytics
+```
+
+Until then, Cursor can't install the plugin – watch this README for the listing announcement.
+
+### GitHub Copilot CLI
+
+Copilot CLI installs from the same marketplace source as Claude Code:
+
+```bash
+copilot plugin marketplace add Automattic/agentic-analytics
+copilot plugin install agentic-analytics@automattic-agentic-analytics
+```
+
+### OpenCode
+
+Add the plugin to the `plugin` array in your `opencode.json` (global or project-level):
+
+```json
+{
+  "plugin": ["agentic-analytics@git+https://github.com/Automattic/agentic-analytics.git"]
+}
+```
+
+Restart OpenCode. Details and troubleshooting: [.opencode/INSTALL.md](.opencode/INSTALL.md).
+
+---
+
 ## Step 3: Run setup
 
 Still in Claude Code, type:
@@ -136,14 +191,16 @@ Still in Claude Code, type:
 /agentic-analytics:init
 ```
 
-Press **Return**. From here you have **two options**, which differ only in who installs the prerequisites (Python 3 and the AWS command-line tool). The init flow itself is the same either way.
+(On a different coding agent, ask in chat instead: **"Set up agentic analytics"** – it's the same flow.)
+
+Press **Return**. From here you have **two options**, which differ only in who installs the prerequisites (Python 3 and the AWS command-line tool). The init flow itself is the same either way, and DuckDB is always installed by it into an isolated venv (no system-wide install).
 
 ### Option A: Claude installs prerequisites for you (default)
 
 Claude takes you through setup conversationally and handles the technical work for you:
 
 - Greets you and confirms you're ready to start.
-- Checks whether **Python 3** and the **AWS command-line tool** are installed. If either is missing, Claude shows you the exact command to install it for your platform (e.g., `xcode-select --install` on Mac, `sudo apt install python3` on Debian/Ubuntu) and waits for you to confirm before continuing.
+- Checks whether **Python 3** and the **AWS command-line tool** are installed. If either is missing, Claude shows you the exact command to install it for your platform (e.g., `xcode-select --install` on Mac, `sudo apt install python3` on Debian/Ubuntu) and waits for you to confirm before continuing. Claude then creates an isolated Python venv for the plugin and installs DuckDB into it (nothing is installed system-wide).
 - Asks you for the **bucket name** in chat.
 - Walks you through running `aws configure --profile agentic-analytics` in a separate terminal window to enter your **access key** and **secret access key**. Region and output format are pre-set, so you just press Return at those two prompts. Your access codes are typed into the AWS tool directly, not into the chat – they don't appear in Claude's transcript.
 - Tests the connection to your data.
@@ -154,7 +211,7 @@ Each time Claude wants to run a command on your machine or write a file, Claude 
 
 ### Option B: Install prerequisites yourself first
 
-If your security policy doesn't allow Claude to install software on your behalf – or you'd just rather handle Python and the AWS CLI yourself – follow ["Setting up manually"](#setting-up-manually) below to install both and run `aws configure` yourself. Then come back and run `/agentic-analytics:init`; Claude will detect your existing setup, ask only for the bucket name, and verify the connection.
+If your security policy doesn't allow Claude to install software on your behalf – or you'd just rather handle Python and the AWS CLI yourself – follow ["Setting up manually"](#setting-up-manually) below to install both and run `aws configure` yourself. Then come back and run `/agentic-analytics:init`; Claude will detect your existing setup, create the plugin's isolated venv with DuckDB, ask only for the bucket name, and verify the connection. (The venv is local to the plugin and removable; it doesn't touch your system Python.)
 
 **How you'll know it worked:** Claude tells you setup is complete and suggests what to try next.
 
@@ -170,7 +227,7 @@ After setup, ask Claude:
 Run the staircase report
 ```
 
-Press **Return**. The first time you run a report, the plugin downloads about two months of your data. How long that takes depends on the size of your bucket and your connection – small sites finish in a minute or two, larger ones can take longer. Reports after that run much faster because the data is cached locally, though larger buckets will still take a bit to process.
+Press **Return**. The first time you run a report, the plugin downloads about two months of your data. How long that takes depends on the size of your bucket and your connection – small sites finish in a minute or two, larger ones can take longer. Reports after that run much faster because the data is cached locally, though larger buckets will still take a bit to process. Your data is stored in a persistent local data lake at `~/.local/share/agentic-analytics/` (override with `$AGENTIC_ANALYTICS_DATA_DIR`) – not a temp directory, so it survives restarts.
 
 **What the staircase report shows you:**
 
@@ -208,6 +265,18 @@ If your security policy doesn't allow Claude to install software on your behalf,
 - **Linux (Debian/Ubuntu):** `sudo apt install awscli` (or use Amazon's installer from the link above for the latest version).
 - **Linux (other distros):** see Amazon's [Linux install instructions](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html).
 
+### DuckDB
+
+DuckDB is the query engine the plugin uses to read your data. It's **not** a system-wide install — the init flow creates an isolated venv (default `~/.local/share/agentic-analytics/venv`; override with `$AGENTIC_ANALYTICS_DATA_DIR`/`$AGENTIC_ANALYTICS_VENV`) and installs DuckDB into it, so nothing touches your system Python and the venv is removable (`rm -rf` that directory). You don't need a manual DuckDB step.
+
+If you'd rather pre-create the venv yourself before running init, substitute your plugin install path for `<plugin-root>` and run:
+
+```
+bash <plugin-root>/scripts/ensure_venv.sh ~/.local/share/agentic-analytics/venv <plugin-root>/requirements.txt
+```
+
+Otherwise init creates it on first run and reuses it after (it only installs once).
+
 ### Configure AWS credentials manually
 
 In Terminal, run:
@@ -232,6 +301,7 @@ After this, run `/agentic-analytics:init` in Claude Code. Claude will detect the
 | Your credentials aren't working at all | Email your Parse.ly contact to double-check the values they sent |
 | The report fails with an error | Note the error message and email your Parse.ly contact |
 | The report runs but shows no data | Confirm with your Parse.ly contact that your site is sending events to the DPL bucket. If the bucket is brand new, allow a day or so for events to accumulate before retrying. |
+| Reports look stale or return weird numbers | Run `/agentic-analytics:refresh-cache` to wipe and re-pull your local data. Config (bucket, AWS profile) is left alone. |
 | You want to start completely over | Run `/agentic-analytics:clear-configs` to wipe the bucket and AWS profile, then run `/agentic-analytics:init` again. Your cached data stays put. |
 | `command not found: claude` | Re-run the Claude Code installer from Step 1 |
 | `command not found: python3` or `command not found: aws` | Install the missing tool from the [Setting up manually](#setting-up-manually) section |

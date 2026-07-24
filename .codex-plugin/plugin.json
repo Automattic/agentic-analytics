@@ -1,0 +1,26 @@
+{
+  "name": "agentic-analytics",
+  "version": "0.9.4",
+  "description": "Audience-relationship analytics from Parse.ly DPL data",
+  "author": {
+    "name": "Automattic"
+  },
+  "homepage": "https://github.com/Automattic/agentic-analytics",
+  "repository": "https://github.com/Automattic/agentic-analytics",
+  "license": "MIT",
+  "keywords": [
+    "analytics",
+    "parsely",
+    "audience",
+    "reports"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Agentic Analytics",
+    "shortDescription": "Audience-relationship reports from Parse.ly Data Pipeline data",
+    "longDescription": "Ask questions about your audience data in plain English. Connects to your Parse.ly Data Pipeline and generates audience-relationship reports (visitor tiers, retention, channel climb yield) as markdown and shareable HTML.",
+    "developerName": "Automattic",
+    "category": "Developer Tools",
+    "websiteURL": "https://github.com/Automattic/agentic-analytics"
+  }
+}

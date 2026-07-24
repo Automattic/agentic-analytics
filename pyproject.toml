@@ -1,0 +1,11 @@
+[project]
+name = "agentic-analytics"
+version = "0.1.0"
+description = "Parse.ly agentic-analytics reports over a local DuckDB parquet data lake."
+requires-python = ">=3.9"
+
+# Runtime dependencies live in requirements.txt and are installed into an
+# isolated venv by scripts/ensure_venv.sh (used by both the customer init flow
+# and the dev test runner). They are NOT declared here to keep a single source
+# of truth — this file is metadata only; nothing builds or installs from it.
+# (duckdb>=1.0 is the one third-party import; the report logic is stdlib-only.)

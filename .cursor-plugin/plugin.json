@@ -1,0 +1,20 @@
+{
+  "name": "agentic-analytics",
+  "displayName": "Agentic Analytics",
+  "description": "Audience-relationship analytics from Parse.ly DPL data",
+  "version": "0.9.4",
+  "author": {
+    "name": "Automattic"
+  },
+  "homepage": "https://github.com/Automattic/agentic-analytics",
+  "repository": "https://github.com/Automattic/agentic-analytics",
+  "license": "MIT",
+  "keywords": [
+    "analytics",
+    "parsely",
+    "audience",
+    "reports"
+  ],
+  "skills": "./skills/",
+  "commands": "./commands/"
+}

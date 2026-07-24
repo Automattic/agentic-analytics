@@ -1,24 +1,22 @@
 #!/usr/bin/env python3
 """Relationship Staircase Report from Parsely DPL events.
 
-Reads gzipped DPL JSON events for two adjacent time windows, classifies each
-visitor into tiers (1 visit / 2-4 visits / 5+ visits) by session count within
-each window, and emits markdown and/or HTML reports covering: tier counts,
-deltas, transitions, climb yield by channel, and the relationship-marker tap
-(newsletter signup / account creation / login events that act as climbing
-signals). Revenue conversions live in plugin/skills/conversions-report/.
+Reads DPL events for two adjacent time windows from the DuckDB parquet lake,
+classifies each visitor into tiers (1 visit / 2-4 visits / 5+ visits) by
+session count within each window, and emits markdown and/or HTML reports
+covering: tier counts, deltas, transitions, climb yield by channel, and the
+relationship-marker tap (newsletter signup / account creation / login events
+that act as climbing signals). Revenue conversions live in
+plugin/skills/conversions-report/.
 
 Stdlib-only on purpose so we can throw it away cheaply.
 
-Cache layout:
-    DPL events are read from a per-site cache under
-        $XDG_CACHE_HOME/agentic-analytics/dpl/<site-id>/
-    (defaults to ~/.cache/agentic-analytics/dpl/<site-id>/). Pass --events-dir
-    to override. The cache persists across sessions so daily runs only need
-    to pull new days, not re-download the whole window.
+Data source:
+    DPL events are read from the DuckDB parquet lake via the catalog/events
+    data layer at <repo>/scripts/db/lib. Pull events into the lake first
+    using pull_parsely_dpl.py (see the refresh-cache command).
 
 Usage:
-    # cache lives at ~/.cache/agentic-analytics/dpl/<site-id>/ by default
     python3 staircase.py \
         --site-id your-site.com \
         --current 2026-04-23 2026-04-29 \
@@ -33,8 +31,6 @@ import argparse
 import csv
 import dataclasses
 import datetime as dt
-import glob
-import gzip
 import html
 import json
 import os
@@ -43,6 +39,14 @@ import sys
 from collections import Counter, defaultdict
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 from urllib.parse import parse_qs, urlsplit
+
+# DPL events now live in the DuckDB parquet lake; the data layer lives at
+# <repo>/scripts/db/lib (three parents up from this scripts dir, then into
+# scripts/db/lib).
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                os.pardir, os.pardir, os.pardir, "scripts", "db", "lib"))
+import events as _lake_events  # noqa: E402
+import catalog as _lake_catalog  # noqa: E402
 
 
 SESSION_GAP = dt.timedelta(minutes=30)
@@ -70,12 +74,6 @@ CLIMBING_PAGE_TOP_N = 10
 CLIMBING_SECTION_TOP_N = 5
 CLIMBING_EVENT_TOP_N = 5
 
-
-def default_cache_root() -> str:
-    """Persistent cache root for DPL events, honoring XDG_CACHE_HOME."""
-    xdg = os.environ.get("XDG_CACHE_HOME")
-    base = xdg if xdg else os.path.expanduser("~/.cache")
-    return os.path.join(base, "agentic-analytics", "dpl")
 
 # Bot/scraper detection: any (first_pv_date, ip_city, ua_signature) tuple
 # with more than this many distinct visitor_site_ids is treated as a single
@@ -314,51 +312,27 @@ def parse_ts(raw) -> Optional[dt.datetime]:
         return None
 
 
-def iter_events(
-    files: Iterable[str],
-    *,
-    site_id_filter: Optional[str],
-    keep_actions: Sequence[str] = KEEP_ACTIONS,
-    employee_filter_key: Optional[str] = None,
-    employee_filter_value: Any = None,
+def iter_events_lake(
+    con, site, day_start, day_end, *,
+    keep_actions=KEEP_ACTIONS, employee_filter_key=None, employee_filter_value=None,
 ):
-    """Yield (action, ts, ev) tuples for events matching the site ID filter.
+    """Yield (action, ts, ev) tuples from the DuckDB parquet lake.
 
-    The DPL event schema uses the legacy field name `apikey` for what
-    Parse.ly's customer-facing docs call site ID; the field is read by that
-    name below.
-
-    When employee_filter_key is set, events where
-    `extra_data[employee_filter_key] == employee_filter_value` are excluded.
-    The filter is configured by /agentic-analytics:identify-employees and
-    written to bucket.json; staircase.py just consumes it."""
+    Site filtering is pushed into the SQL (`apikey = ?` via query_event_rows).
+    extra_data is decoded to a dict by the data layer."""
     keep_set = set(keep_actions)
-    for path in files:
-        try:
-            with gzip.open(path, "rt", encoding="utf-8") as fh:
-                for line in fh:
-                    line = line.strip()
-                    if not line:
-                        continue
-                    try:
-                        ev = json.loads(line)
-                    except Exception:
-                        continue
-                    action = ev.get("action")
-                    if action not in keep_set:
-                        continue
-                    if site_id_filter and ev.get("apikey") != site_id_filter:
-                        continue
-                    if employee_filter_key is not None and employee_filter_value is not None:
-                        ed = ev.get("extra_data")
-                        if isinstance(ed, dict) and ed.get(employee_filter_key) == employee_filter_value:
-                            continue
-                    ts = parse_ts(ev.get("ts_action"))
-                    if ts is None:
-                        continue
-                    yield action, ts, ev
-        except OSError:
+    for ev in _lake_events.query_event_rows(con, site, day_start, day_end):
+        action = ev.get("action")
+        if action not in keep_set:
             continue
+        if employee_filter_key is not None and employee_filter_value is not None:
+            ed = ev.get("extra_data")
+            if isinstance(ed, dict) and ed.get(employee_filter_key) == employee_filter_value:
+                continue
+        ts = parse_ts(ev.get("ts_action"))
+        if ts is None:
+            continue
+        yield action, ts, ev
 
 
 # --------------------------------------------------------------------------
@@ -1496,7 +1470,7 @@ def compute_climbing_breakdowns(
 
 def compute_staircase(
     *,
-    files: Sequence[str],
+    events: Iterable[Tuple[str, dt.datetime, Dict]],
     current_window: Tuple[dt.datetime, dt.datetime],
     prior_window: Tuple[dt.datetime, dt.datetime],
     site_label: str,
@@ -1510,6 +1484,11 @@ def compute_staircase(
     employee_filter_value: Any = None,
     join_id_key: Optional[str] = None,
 ) -> StaircaseResult:
+    # `events` is a stream of (action, ts, ev) tuples already filtered by site,
+    # keep_actions, and the employee filter (the caller builds it via
+    # iter_events_lake). compute_staircase stays source-agnostic;
+    # site_id_filter / employee_filter_* are still accepted purely so the
+    # rendered report header can echo what filters were applied upstream.
     by_visitor: Dict[str, Dict] = {}
     pv_total = 0
 
@@ -1525,12 +1504,7 @@ def compute_staircase(
     # in PR B. See `RELATIONSHIP_MARKER_TYPES` near the top of this file.
     relationship_markers: Dict[str, set] = {m: set() for m in RELATIONSHIP_MARKER_TYPES}
 
-    for action, ts, ev in iter_events(
-        files,
-        site_id_filter=site_id_filter,
-        employee_filter_key=employee_filter_key,
-        employee_filter_value=employee_filter_value,
-    ):
+    for action, ts, ev in events:
         in_cur = _within(ts, current_window)
         in_prior = _within(ts, prior_window)
         if not (in_cur or in_prior):
@@ -3778,13 +3752,6 @@ def _parse_date(s: str) -> dt.date:
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("--events-dir", default=None,
-                   help="Directory containing gzipped DPL event files (recursive). "
-                        "Defaults to <cache-root>/<site-id>/ (see --cache-root).")
-    p.add_argument("--cache-root", default=default_cache_root(),
-                   help="Persistent cache root for DPL events. "
-                        "Default: $XDG_CACHE_HOME/agentic-analytics/dpl "
-                        "(falls back to ~/.cache/agentic-analytics/dpl).")
     p.add_argument("--current", nargs=2, metavar=("START", "END"), required=True,
                    help="Current window as YYYY-MM-DD YYYY-MM-DD (inclusive).")
     p.add_argument("--prior", nargs=2, metavar=("START", "END"), required=True,
@@ -3798,8 +3765,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
              "callers can still pass a value when they want one.",
     )
     p.add_argument("--site-id", default=None,
-                   help="Site ID filter (e.g. 'your-site.com'). Also drives the "
-                        "default --events-dir. Omit only if --events-dir is set.")
+                   help="Site ID / lake site key (e.g. 'your-site.com'). Omit to "
+                        "evaluate ALL sites in the lake, pooled together.")
     p.add_argument("--output-md", default=None, help="Output markdown file (omit to skip).")
     p.add_argument("--output-html", default=None, help="Output HTML file (omit to skip).")
     p.add_argument(
@@ -3891,33 +3858,72 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         s.strip().lower() for s in args.network_sources.split(",") if s.strip()
     )
 
-    if args.events_dir:
-        events_dir = args.events_dir
-    elif args.site_id:
-        events_dir = os.path.join(args.cache_root, args.site_id)
-    else:
-        print("Must pass --events-dir or --site-id (used to resolve the default cache path).",
-              file=sys.stderr)
-        return 1
+    # DPL events come from the DuckDB parquet lake, keyed by --site-id.
+    site = args.site_id  # None => all sites pooled
 
-    files = sorted(glob.glob(os.path.join(events_dir, "**", "*.gz"), recursive=True))
-    if not files:
-        print(
-            f"No .gz files found under {events_dir}.\n"
-            f"Cache convention: drop gzipped DPL events into {events_dir}/ "
-            f"(or pass --events-dir).",
-            file=sys.stderr,
-        )
+    con = _lake_catalog.connect()
+    _lake_catalog.ensure_view(con, "dpl", "events")
+
+    # Available-day window, replacing the old glob('*.gz') probe. When no site
+    # is given, probe the whole lake (all sites pooled).
+    if site is None:
+        avail = con.execute(
+            "SELECT min(day), max(day) FROM dpl_events"
+        ).fetchone()
+    else:
+        avail = con.execute(
+            "SELECT min(day), max(day) FROM dpl_events WHERE apikey = ?", [site]
+        ).fetchone()
+    if not avail or avail[0] is None:
+        if site is None:
+            print(
+                "No DPL events found in the lake.\n"
+                "Pull events into the lake first (see pull_parsely_dpl.py).",
+                file=sys.stderr,
+            )
+        else:
+            print(
+                f"No DPL events found in the lake for site '{site}'.\n"
+                f"Pull events into the lake first (see pull_parsely_dpl.py).",
+                file=sys.stderr,
+            )
         return 1
+    # DuckDB infers hive-partition columns from the directory name; when the
+    # real parquet lake is read, DuckDB types the `day` column as DATE
+    # (datetime.date), not VARCHAR.  Normalise to ISO strings here so the
+    # subsequent min/max/compare and the `day BETWEEN ? AND ?` predicate all
+    # work correctly via lexicographic (== chronological) string ordering.
+    avail_min = str(avail[0]) if avail[0] is not None else None
+    avail_max = str(avail[1]) if avail[1] is not None else None
 
     cur_start = dt.datetime.combine(_parse_date(args.current[0]), dt.time.min)
     cur_end = dt.datetime.combine(_parse_date(args.current[1]), dt.time.max)
     prior_start = dt.datetime.combine(_parse_date(args.prior[0]), dt.time.min)
     prior_end = dt.datetime.combine(_parse_date(args.prior[1]), dt.time.max)
 
-    print(f"Loading {len(files):,} files from {events_dir} ...", file=sys.stderr)
+    # Day range to scan in the lake: the full requested span (both windows),
+    # clamped to the days actually available for this site. compute_staircase
+    # still does the precise per-window bucketing via _within. Both sides are
+    # 'YYYY-MM-DD' strings (avail_min/max normalised above; args.prior/current
+    # come from argv), so lexicographic min/max == chronological.
+    span_start_day = min(args.prior[0], args.current[0])
+    span_end_day = max(args.prior[1], args.current[1])
+    day_start = max(span_start_day, avail_min)
+    day_end = min(span_end_day, avail_max)
+
+    site_desc = "all sites" if site is None else f"'{site}'"
+    print(
+        f"Reading DPL events for {site_desc} from the lake "
+        f"(available {avail_min}..{avail_max}, scanning {day_start}..{day_end}) ...",
+        file=sys.stderr,
+    )
+    events = iter_events_lake(
+        con, site, day_start, day_end,
+        employee_filter_key=args.employee_filter_key,
+        employee_filter_value=employee_filter_value,
+    )
     result = compute_staircase(
-        files=files,
+        events=events,
         current_window=(cur_start, cur_end),
         prior_window=(prior_start, prior_end),
         site_label=args.site_label,

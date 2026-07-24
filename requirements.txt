@@ -1,0 +1,9 @@
+# Runtime dependencies for the agentic-analytics plugin.
+# Installed into an isolated venv by scripts/ensure_venv.sh — the customer init
+# flow (data_dir/venv) and the dev test runner (plugin/.venv) both provision from
+# this file, so the two paths can't drift.
+#
+# The report logic (staircase.py, detect_employee_filter.py, the lake path
+# helpers) is stdlib-only; duckdb is the single third-party import, used by the
+# data layer (scripts/db/lib/catalog.py) to query the parquet lake.
+duckdb>=1.0

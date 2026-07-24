@@ -1545,5 +1545,184 @@ class JoinIdWiringTest(unittest.TestCase):
         self.assertIn("file:///abs/path/at-risk.csv", at_risk)
 
 
+class EndToEndMainTest(unittest.TestCase):
+    """End-to-end smoke test for staircase.main() against a real parquet fixture.
+
+    This test exists specifically to catch C1 (date vs str TypeError): when
+    DuckDB reads a hive-partitioned lake it types the `day` column as
+    datetime.date, not VARCHAR.  The old code did ``max(span_start_day,
+    avail_min)`` where span_start_day is a str (argv) and avail_min is a
+    datetime.date -> TypeError.  The fix normalises avail_min/avail_max to
+    ISO strings immediately after reading them from DuckDB.
+
+    Uses duckdb (via scripts/test/fixtures.py + scripts/db/lib/catalog.py).
+    Two sites are written so DuckDB's statistics-based aggregate optimiser
+    does not crash (a known DuckDB 1.5.x bug when min(hive_col) is executed
+    against a single-partition hive column with a WHERE filter on another
+    hive column).
+    """
+
+    # Paths relative to this file's directory.
+    _HERE = os.path.dirname(os.path.abspath(__file__))
+    _REPO_ROOT = os.path.normpath(os.path.join(_HERE, os.pardir, os.pardir, os.pardir))
+
+    @classmethod
+    def _require_duckdb(cls):
+        try:
+            import duckdb  # noqa: F401
+        except ImportError:
+            raise unittest.SkipTest("duckdb not installed; skipping end-to-end main() test")
+
+    # All DPL event columns that write_dpl_events expects (the DATA columns,
+    # not the hive-partition columns site/day/hour which come from the path).
+    _EVENT_COLS = [
+        "action", "ts_action", "visitor_site_id",
+        "url", "url_clean", "metadata_canonical_url",
+        "metadata_section", "metadata_authors",
+        "utm_medium", "utm_source", "sref_category", "sref_domain",
+        "ip_city", "ua_browser", "ua_browserversion", "ua_os",
+        "extra_data", "apikey",
+    ]
+
+    @classmethod
+    def _make_row(cls, action, ts, vid):
+        row = {c: "" for c in cls._EVENT_COLS}
+        row.update(action=action, ts_action=ts, visitor_site_id=vid,
+                   extra_data="{}")
+        return row
+
+    def setUp(self):
+        self._require_duckdb()
+        # Add scripts/test and scripts/db/lib to sys.path so fixtures + catalog
+        # are importable when this test runs from the staircase scripts dir.
+        for rel in ("scripts/test", "scripts/db/lib"):
+            p = os.path.join(self._REPO_ROOT, rel)
+            if p not in sys.path:
+                sys.path.insert(0, p)
+
+    def test_main_returns_0_with_date_typed_day_partitions(self):
+        """staircase.main() must not crash when DuckDB types day as datetime.date."""
+        import duckdb  # noqa: F401 — confirmed importable by _require_duckdb
+        import fixtures as _fixtures
+        import catalog as _catalog
+
+        tmp_obj = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp_obj.cleanup)
+        root = __import__("pathlib").Path(tmp_obj.name)
+
+        # Primary test site: 3 pageviews in current window, 2 in prior window.
+        for day, ts in [
+            ("2026-05-01", "2026-05-01T10:00:00"),
+            ("2026-05-02", "2026-05-02T11:00:00"),
+            ("2026-05-03", "2026-05-03T12:00:00"),
+        ]:
+            _fixtures.write_dpl_events(
+                root, "test.com", day, "10",
+                [self._make_row("pageview", ts, "visitor-1")],
+            )
+        for day, ts in [
+            ("2026-04-01", "2026-04-01T10:00:00"),
+            ("2026-04-02", "2026-04-02T11:00:00"),
+        ]:
+            _fixtures.write_dpl_events(
+                root, "test.com", day, "10",
+                [self._make_row("pageview", ts, "visitor-1")],
+            )
+
+        # A second site is required: DuckDB 1.5.x crashes with an internal
+        # assertion when min(DATE_hive_col) is run with a WHERE filter on
+        # another hive col against a single-partition dataset. Two sites
+        # prevent the optimizer from taking that path.
+        _fixtures.write_dpl_events(
+            root, "other.com", "2026-05-01", "10",
+            [self._make_row("pageview", "2026-05-01T09:00:00", "visitor-99")],
+        )
+
+        # Build the catalog view so _lake_catalog.connect() / ensure_view()
+        # in staircase.main() can find dpl_events.
+        con = _catalog.connect(root)
+        _catalog.ensure_view(con, "dpl", "events", root=root)
+        con.close()
+
+        # Point the lake at our temp dir for this test.
+        old_env = os.environ.get("AGENTIC_ANALYTICS_DATA_DIR")
+        os.environ["AGENTIC_ANALYTICS_DATA_DIR"] = str(root)
+        try:
+            with tempfile.NamedTemporaryFile(suffix=".md", delete=False) as fmd:
+                md_path = fmd.name
+            self.addCleanup(os.unlink, md_path)
+
+            rc = staircase.main([
+                "--site-id", "test.com",
+                "--current", "2026-05-01", "2026-05-07",
+                "--prior", "2026-04-01", "2026-04-30",
+                "--output-md", md_path,
+                "--cohort-dir", "",   # skip cohort CSVs
+            ])
+        finally:
+            if old_env is None:
+                os.environ.pop("AGENTIC_ANALYTICS_DATA_DIR", None)
+            else:
+                os.environ["AGENTIC_ANALYTICS_DATA_DIR"] = old_env
+
+        self.assertEqual(rc, 0, "staircase.main() should return 0")
+        self.assertGreater(os.path.getsize(md_path), 0, "output markdown must be non-empty")
+
+    def test_main_all_sites_when_no_site_id(self):
+        """staircase.main() with no --site-id pools events across ALL sites."""
+        import duckdb  # noqa: F401 — confirmed importable by _require_duckdb
+        import fixtures as _fixtures
+        import catalog as _catalog
+        import io
+        import contextlib
+
+        tmp_obj = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp_obj.cleanup)
+        root = __import__("pathlib").Path(tmp_obj.name)
+
+        # Two sites, distinct visitors, in the current window.
+        _fixtures.write_dpl_events(
+            root, "a.com", "2026-05-01", "10",
+            [self._make_row("pageview", "2026-05-01T10:00:00", "visitor-a")],
+        )
+        _fixtures.write_dpl_events(
+            root, "b.com", "2026-05-02", "11",
+            [self._make_row("pageview", "2026-05-02T11:00:00", "visitor-b")],
+        )
+
+        con = _catalog.connect(root)
+        _catalog.ensure_view(con, "dpl", "events", root=root)
+        con.close()
+
+        old_env = os.environ.get("AGENTIC_ANALYTICS_DATA_DIR")
+        os.environ["AGENTIC_ANALYTICS_DATA_DIR"] = str(root)
+        try:
+            with tempfile.NamedTemporaryFile(suffix=".md", delete=False) as fmd:
+                md_path = fmd.name
+            self.addCleanup(os.unlink, md_path)
+
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                rc = staircase.main([
+                    "--current", "2026-05-01", "2026-05-07",
+                    "--prior", "2026-04-01", "2026-04-30",
+                    "--output-md", md_path,
+                    "--cohort-dir", "",   # skip cohort CSVs
+                ])
+        finally:
+            if old_env is None:
+                os.environ.pop("AGENTIC_ANALYTICS_DATA_DIR", None)
+            else:
+                os.environ["AGENTIC_ANALYTICS_DATA_DIR"] = old_env
+
+        self.assertEqual(rc, 0, "staircase.main() should return 0 with no --site-id")
+        self.assertGreater(os.path.getsize(md_path), 0, "output markdown must be non-empty")
+        # Both sites pooled: 2 pageviews / 2 distinct visitors, more than either
+        # site alone (each has 1).
+        stderr = err.getvalue()
+        self.assertIn("loaded 2 pageviews, 2 visitors", stderr)
+        self.assertIn("all sites", stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

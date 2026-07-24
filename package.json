@@ -1,0 +1,12 @@
+{
+  "name": "agentic-analytics",
+  "version": "0.9.4",
+  "description": "Audience-relationship analytics from Parse.ly DPL data",
+  "type": "module",
+  "main": ".opencode/plugins/agentic-analytics.js",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Automattic/agentic-analytics.git"
+  }
+}
