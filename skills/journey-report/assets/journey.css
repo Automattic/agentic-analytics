@@ -1,0 +1,438 @@
+/* Journey Report stylesheet.
+ *
+ * Kept as a separate asset rather than embedded in a Python string (the
+ * staircase.py convention) because it is 16 KB of CSS and a string literal
+ * cannot be reviewed or diffed.
+ *
+ * Typography roles are strict: Archivo for headings, Inter for prose,
+ * IBM Plex Mono for every number, label and metadatum. Breaking that
+ * separation breaks the look.
+ */
+
+  :root{
+    --ink:#101A24; --ink-soft:#2B3A47; --paper:#F7F5F1; --card:#FFFFFF;
+    --ember:#E8792B; --ember-soft:#FBF1E7; --indigo:#5A4FCF; --indigo-soft:#EDEBFB;
+    --green:#2FA36B; --green-soft:#E9F5EE; --red:#C4472F; --red-soft:#FBEDE9;
+    --slate:#5D6B77; --muted:#8A96A0; --muted-2:#A9B3BC; --line:#E4DED4;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--paper);font-family:'Inter',sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1130px;margin:0 auto;padding:0 34px 70px}
+
+  .topbar{background:var(--ink);color:#fff;padding:22px 0 24px;margin-bottom:30px}
+  .topbar .wrap{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;padding-bottom:0}
+  .brand{display:flex;gap:13px;align-items:flex-start}
+  .bcol{min-width:0}
+  .mark{width:34px;height:34px;border-radius:9px;background:var(--ember);display:grid;place-items:center;
+    font-family:'Archivo';font-weight:800;font-size:14px;flex:none}
+  .brand .t{font-family:'Archivo';font-weight:700;font-size:19px;letter-spacing:-.01em}
+  .brand .s{font-family:'IBM Plex Mono';font-size:11px;color:#9DB0BE;margin-top:3px;letter-spacing:.05em}
+  .badge{display:inline-block;margin-top:9px;font-family:'IBM Plex Mono';font-size:9.5px;letter-spacing:.14em;
+    background:rgba(232,121,43,.18);color:#F6B27A;border:1px solid rgba(232,121,43,.4);padding:3px 8px;border-radius:5px}
+  /* Where the numbers came from and how old they are. Same shape in all three
+     states so the colour is the signal, not the layout. */
+  .light{display:inline-flex;align-items:center;gap:7px;margin-top:11px;padding:3px 9px;border-radius:5px;
+    border:1px solid;font-family:'IBM Plex Mono';font-size:9.5px;letter-spacing:.14em;text-transform:uppercase}
+  .light .dot{width:6px;height:6px;border-radius:50%;flex:none}
+  .light.ok{color:#8FD9B4;border-color:rgba(79,191,135,.42);background:rgba(79,191,135,.13)}
+  .light.ok .dot{background:#4FBF87}
+  .light.warn{color:#F6B27A;border-color:rgba(232,121,43,.45);background:rgba(232,121,43,.16)}
+  .light.warn .dot{background:var(--ember)}
+  .light.sample{color:#9DB0BE;border-color:rgba(157,176,190,.38);background:rgba(157,176,190,.10)}
+  .light.sample .dot{background:#7C8B98}
+  .dashlink{font-family:'IBM Plex Mono';font-size:11.5px;color:#B9C4CD;text-decoration:none;
+    border-bottom:1px solid rgba(255,255,255,.26);padding-bottom:2px;white-space:nowrap}
+  .dashlink:hover{color:#fff;border-bottom-color:#fff}
+  .rightbar{text-align:right}
+  .seg{display:inline-flex;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:8px;overflow:hidden}
+  .seg button{background:none;border:0;color:#B9C4CD;font-family:'IBM Plex Mono';font-size:11.5px;padding:7px 13px;cursor:pointer}
+  .seg button.on{background:var(--ember);color:#fff;font-weight:600}
+  .topmeta{font-family:'IBM Plex Mono';font-size:11px;color:#8A96A0;margin-top:10px;letter-spacing:.05em}
+
+  .eyebrow{display:flex;align-items:center;gap:11px;font-family:'IBM Plex Mono';font-size:11px;font-weight:600;
+    letter-spacing:.2em;text-transform:uppercase;color:var(--ember);margin:36px 0 14px}
+  .eyebrow .bar{width:24px;height:2px;background:var(--ember);flex:none}
+  .eyebrow.ind{color:var(--indigo)} .eyebrow.ind .bar{background:var(--indigo)}
+  .eyebrow.big{font-size:12px}
+
+  .dgrid{display:grid;grid-template-columns:.82fr 1.18fr;gap:18px}
+  .hero{background:var(--card);border:1px solid var(--line);border-radius:15px;padding:26px 28px}
+  .hero .cap{font-family:'IBM Plex Mono';font-size:11px;letter-spacing:.11em;text-transform:uppercase;color:var(--muted);margin-bottom:12px}
+  .hero .big{font-family:'IBM Plex Mono';font-weight:600;font-size:54px;letter-spacing:-.03em;line-height:1}
+  .hero .sub{font-size:13.5px;color:var(--slate);margin-top:11px;line-height:1.55}
+  .hero .sub b{color:var(--green);font-weight:600}
+  .contrast{margin-top:17px;padding:13px 15px;background:var(--indigo-soft);border-radius:10px;
+    font-size:12.5px;color:#3C3391;line-height:1.6}
+  .contrast b{color:#2B247A}
+
+  .distcard{background:var(--card);border:1px solid var(--line);border-radius:15px;padding:22px 26px}
+  .distcard .hd{font-family:'Archivo';font-weight:700;font-size:15px;margin-bottom:4px}
+  .distcard .hs{font-size:12.5px;color:var(--muted);line-height:1.55;margin-bottom:17px}
+  .drow{display:flex;align-items:center;gap:12px;margin-bottom:9px}
+  .drow .lbl{font-family:'IBM Plex Mono';font-size:11.5px;color:var(--slate);width:78px;flex:none}
+  .drow .track{flex:1;height:16px;background:#F1EDE6;border-radius:4px;overflow:hidden}
+  .drow .fill{height:100%;border-radius:4px;background:var(--ink-soft)}
+  .drow.one .fill{background:#C9D0D6}
+  .drow.deep .fill{background:var(--ember)}
+  .drow .v{font-family:'IBM Plex Mono';font-size:11.5px;width:98px;text-align:right;flex:none;color:var(--ink)}
+  .drow .v em{color:var(--muted-2);font-style:normal;font-size:10.5px}
+  .cutline{border-top:1px dashed var(--line);margin:11px 0 12px;position:relative}
+  .cutline span{position:absolute;top:-8px;left:88px;background:var(--card);padding:0 8px;
+    font-family:'IBM Plex Mono';font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ember)}
+
+  .methodbox{margin-top:14px;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .methodbox summary{list-style:none;cursor:pointer;padding:14px 22px;display:flex;align-items:center;gap:10px;
+    font-family:'Archivo';font-weight:600;font-size:13.5px;color:var(--ink)}
+  .methodbox summary::-webkit-details-marker{display:none}
+  .methodbox summary .chevr{color:var(--ember);font-size:11px;transition:transform .18s}
+  .methodbox[open] summary .chevr{transform:rotate(90deg)}
+  .methodbox summary .smeta{font-family:'Inter';font-weight:400;font-size:12px;color:var(--muted-2)}
+  .methodbox summary:hover{background:#FBFAF8}
+  .method{padding:2px 24px 22px;display:grid;grid-template-columns:repeat(3,1fr);gap:24px;border-top:1px solid var(--line)}
+
+  /* program scoreboard */
+  .pgrid{display:grid;grid-template-columns:26px 1fr 150px 92px 96px;gap:14px;align-items:center}
+  .phead{padding:11px 24px;background:#FBFAF8;border-bottom:1px solid var(--line);
+    font-family:'IBM Plex Mono';font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+  .phead .r{text-align:right}
+  .prow{padding:13px 24px;border-bottom:1px dashed var(--line)}
+  .prow:last-child{border-bottom:0}
+  .prank{font-family:'IBM Plex Mono';font-size:11.5px;color:var(--muted-2)}
+  .pname{font-size:13.5px;font-weight:500}
+  .psub{font-family:'IBM Plex Mono';font-size:10px;color:var(--muted-2);margin-top:2px}
+  .pact{font-family:'IBM Plex Mono';font-size:13px;text-align:right}
+  .pdepth{font-family:'IBM Plex Mono';font-size:13px;text-align:right;font-weight:600}
+  .pdepth.g{color:var(--green)} .pdepth.m{color:#B4762A} .pdepth.b{color:var(--red)}
+
+  /* tiles */
+  .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:2px}
+  .tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:15px 18px}
+  .tile .k{font-family:'IBM Plex Mono';font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+  .tile .v{font-family:'IBM Plex Mono';font-size:21px;margin-top:6px;letter-spacing:-.01em}
+  .tile .d{font-size:11.5px;color:var(--muted);margin-top:4px;line-height:1.45}
+  .mcell .k{display:flex;align-items:center;gap:8px;font-family:'Archivo';font-weight:700;font-size:13.5px;margin-bottom:7px}
+  .mcell .k i{width:21px;height:21px;border-radius:6px;display:grid;place-items:center;font-size:11px;
+    font-style:normal;font-family:'IBM Plex Mono';flex:none}
+  .mcell p{font-size:12.5px;color:var(--slate);line-height:1.6}
+  .mcell p b{color:var(--ink);font-weight:600}
+
+  .chatbar{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);
+    border-radius:13px;padding:14px 18px;margin-top:16px}
+  .chatbar input{flex:1;border:0;outline:none;font-family:inherit;font-size:14px;color:var(--ink);background:none}
+  .chatbar .send{width:29px;height:29px;border-radius:8px;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:14px}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:11px}
+  .chip{font-size:12px;color:var(--slate);background:var(--card);border:1px solid var(--line);border-radius:20px;padding:6px 13px}
+
+  .filters{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--card);
+    border:1px solid var(--line);border-radius:13px;padding:14px 18px;margin-bottom:14px}
+  .filters .fl{font-family:'IBM Plex Mono';font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+  .sel{display:inline-flex;align-items:center;gap:8px;background:var(--paper);border:1px solid var(--line);
+    border-radius:8px;padding:7px 12px;font-size:13px;font-weight:500}
+  .sel .car{color:var(--muted-2);font-size:10px}
+  .sel.acc{background:var(--ember-soft);border-color:#F0D6BC;color:#7A4C22}
+  .dd{appearance:none;-webkit-appearance:none;background:var(--paper) url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='7'%3E%3Cpath d='M0 0h10L5 7z' fill='%23A9B3BC'/%3E%3C/svg%3E") no-repeat right 11px center;
+    border:1px solid var(--line);border-radius:8px;padding:7px 30px 7px 12px;font-family:inherit;font-size:13px;
+    font-weight:500;color:var(--ink);cursor:pointer;outline:none}
+  .dd:hover{border-color:#CFC6B8}
+  .dd.acc{background-color:var(--ember-soft);border-color:#F0D6BC;color:#7A4C22}
+  .reset{margin-left:auto;font-family:'IBM Plex Mono';font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;
+    color:var(--muted-2);cursor:pointer;border-bottom:1px dotted var(--muted-2)}
+  .reset:hover{color:var(--ember);border-color:var(--ember)}
+  .steps.flash{animation:fl .35s ease}
+  @keyframes fl{from{opacity:.35}to{opacity:1}}
+
+  .block{background:var(--card);border:1px solid var(--line);border-radius:15px;overflow:hidden}
+  .bhead{display:flex;justify-content:space-between;align-items:center;padding:18px 24px;border-bottom:1px solid var(--line);gap:16px}
+  .bhead .ttl{font-family:'Archivo';font-weight:700;font-size:16px;display:flex;align-items:center;gap:9px}
+  .bhead .hint{font-size:12px;color:var(--muted);text-align:right;line-height:1.5}
+
+  .colhead{display:grid;grid-template-columns:1fr 118px 92px 78px;gap:14px;padding:11px 24px;
+    background:#FBFAF8;border-bottom:1px solid var(--line);
+    font-family:'IBM Plex Mono';font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+  .colhead .r{text-align:right}
+
+  .steps{padding:4px 24px 18px}
+  .srow{border-bottom:1px dashed var(--line)}
+  .srow:last-child{border-bottom:0}
+  .smain{display:grid;grid-template-columns:1fr 118px 92px 78px;align-items:center;gap:14px;padding:14px 0}
+  .dest{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .dest .lvlmark{font-family:'IBM Plex Mono';font-size:10px;color:var(--muted-2);width:26px;flex:none}
+  .dest .nm{font-size:14px;font-weight:500}
+  .dest .nm small{display:block;font-family:'IBM Plex Mono';font-size:10px;color:var(--muted-2);font-weight:400;margin-top:2px}
+  .cls{font-family:'IBM Plex Mono';font-size:9.5px;letter-spacing:.06em;padding:2px 7px;border-radius:11px;flex:none}
+  .cls.story{background:#EAF2FB;color:#2C5E96} .cls.prog{background:var(--ember-soft);color:#9E5719}
+  .cls.map{background:var(--green-soft);color:#22795A} .cls.impact{background:var(--indigo-soft);color:#4A3FBF}
+  .cls.exit{background:var(--red-soft);color:var(--red)} .cls.other{background:#F0EEEA;color:#6B7480}
+  .bar{height:9px;background:#F1EDE6;border-radius:4px;overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:4px;background:var(--ink-soft)}
+  .bar.drop i{background:var(--red);opacity:.62}
+  .pctcell{font-family:'IBM Plex Mono';font-size:13.5px;text-align:right}
+  .volcell{font-family:'IBM Plex Mono';font-size:11.5px;color:var(--muted);text-align:right}
+  .droprow .dest .nm{color:var(--red)}
+  .lvl2{padding:0 0 14px 30px;border-left:2px solid #F1EDE6;margin-left:8px}
+  .l2note{font-size:11.5px;color:var(--muted);font-style:italic;margin:0 0 8px}
+  .l2row{display:grid;grid-template-columns:1fr 118px 92px 78px;align-items:center;gap:14px;padding:8px 0;border-top:1px dotted #EDE8E0}
+  .l2row:first-of-type{border-top:0}
+  .l2row .dest .nm{font-size:13px}
+  .lvl3{padding:0 0 10px 28px;border-left:2px dotted #EFE9E0;margin-left:6px}
+  .l3row{display:grid;grid-template-columns:1fr 118px 92px 78px;align-items:center;gap:14px;padding:6px 0}
+  .l3row .dest .nm{font-size:12.5px;color:var(--slate)}
+  .expanded{background:#FCFBF9}
+
+  .lt{width:100%;border-collapse:collapse}
+  .lt th{font-family:'IBM Plex Mono';font-size:9.5px;letter-spacing:.11em;text-transform:uppercase;color:var(--muted);
+    text-align:left;padding:12px 24px;border-bottom:1px solid var(--line);font-weight:600;background:#FBFAF8}
+  .lt th.r,.lt td.r{text-align:right}
+  .lt td{padding:13px 24px;border-bottom:1px dashed var(--line);font-size:13.5px}
+  .lt tr:last-child td{border-bottom:0}
+  .lossp{font-family:'IBM Plex Mono';font-size:13px;font-weight:600}
+  .lossp.hi{color:var(--red)} .lossp.mid{color:#B4762A} .lossp.lo{color:var(--green)}
+  .onward{font-size:12px;color:var(--muted)}
+  .pgname{font-weight:500} .pgurl{font-family:'IBM Plex Mono';font-size:10px;color:var(--muted-2);margin-top:2px}
+
+  .note{background:var(--ember-soft);border:1px solid #F0D6BC;border-radius:12px;padding:14px 18px;
+    font-size:13px;color:#7A4C22;line-height:1.6;margin-top:16px}
+  .note b{color:#5F3A18}
+  .foot{margin-top:42px;padding-top:20px;border-top:1px solid var(--line);font-family:'IBM Plex Mono';
+    font-size:10.5px;color:var(--muted-2);line-height:1.8}
+
+  /* header actions */
+  .hactions{display:flex;align-items:center;gap:14px;margin-top:9px}
+  .savebtn{background:#fff;color:var(--ink);border:0;border-radius:8px;padding:7px 13px;
+    font-family:'Inter';font-size:12.5px;font-weight:600;cursor:pointer;letter-spacing:.01em}
+  .savebtn:hover{background:#F0EDE8}
+  .hlink{color:#B9C4CD;font-size:12.5px;text-decoration:none;border-bottom:1px solid rgba(185,196,205,.4)}
+  .hlink:hover{color:#fff;border-color:#fff}
+  .dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--green);margin:0 3px}
+
+  /* program "show more" accordion */
+  .morebox{border-top:1px solid var(--line)}
+  .morebox summary{list-style:none;cursor:pointer;padding:13px 24px;display:flex;align-items:center;gap:9px;
+    font-family:'Archivo';font-weight:600;font-size:12.5px;color:var(--slate)}
+  .morebox summary::-webkit-details-marker{display:none}
+  .morebox summary .chevr{color:var(--ember);font-size:10px;transition:transform .18s}
+  .morebox[open] summary .chevr{transform:rotate(90deg)}
+  .morebox summary .smeta{font-family:'Inter';font-weight:400;font-size:11.5px;color:var(--muted-2)}
+  .morebox summary:hover{background:#FBFAF8}
+  .morebox .prow:first-of-type{border-top:1px solid var(--line)}
+
+  /* print-only filter echo */
+  .printfilters{display:none}
+
+  /* ============ PRINT ============ */
+  @media print{
+    @page{size:A4 portrait;margin:11mm}
+    html,body{background:#fff !important}
+    .wrap{max-width:none;padding:0 !important}
+
+    /* light, ink-saving header that keeps the brand */
+    .topbar{background:#fff !important;color:var(--ink) !important;padding:0 0 14px !important;
+      margin-bottom:16px !important;border-bottom:2px solid var(--ink)}
+    .topbar .brand .t{font-size:20px;color:var(--ink)}
+    .topbar .brand .s{color:var(--slate)}
+    .badge,.hactions,.seg,.chatbar,.chips,.filters,.reset,.savebtn{display:none !important}
+    /* A printed report outlives the session, so whether it was live and how
+       old it was matters more on paper than on screen. */
+    .light{margin-top:6px !important;border-color:#D6D0C7 !important;background:#fff !important}
+    .light.ok{color:#1E7A4F !important}    .light.ok .dot{background:#1E7A4F !important}
+    .light.warn{color:#B4551A !important}  .light.warn .dot{background:#B4551A !important}
+    .light.sample{color:var(--slate) !important} .light.sample .dot{background:var(--slate) !important}
+    .topmeta{color:var(--slate) !important;margin-top:4px !important}
+
+    /* filters become a printed line so the PDF says what it is showing */
+    .printfilters{display:block !important;padding:11px 18px;background:#FBFAF8;
+      border-bottom:1px solid var(--line);font-family:'IBM Plex Mono';font-size:9.5px;
+      letter-spacing:.06em;color:var(--slate)}
+    .printfilters b{color:var(--ink)}
+
+    /* force every collapsible open */
+    details{display:block !important}
+    details > summary{display:none !important}
+    .method{display:grid !important;grid-template-columns:repeat(3,1fr) !important;border-top:0 !important;padding-top:14px !important}
+    .methodbox{border:1px solid var(--line) !important}
+    .morebox .prow{display:grid !important}
+
+    /* keep units intact across pages */
+    /* .block, .srow, .lvl2 and .lvl3 deliberately do not avoid
+       internal breaks. They are containers, not units. An expanded branch with
+       two sub-levels is taller than a page, so refusing to break inside it
+       pushed the whole branch to the next sheet and left the previous one
+       nearly empty — that is where pages 3, 5 and 6 of the printed report came
+       from. The atomic units are the individual rows, so they are what carry
+       the rule. */
+    .hero,.distcard,.methodbox,.note,.tile,.prow,
+    .smain,.l2row,.l3row,.lt tr{break-inside:avoid;page-break-inside:avoid}
+    .eyebrow{break-after:avoid;page-break-after:avoid;margin:18px 0 9px}
+    .bhead,.colhead{break-after:avoid;page-break-after:avoid}
+
+    /* tighten for paper */
+    body{font-size:11px}
+    .hero .big{font-size:40px}
+    .dgrid{grid-template-columns:.85fr 1.15fr;gap:12px}
+    .tiles{grid-template-columns:repeat(3,1fr);gap:8px}
+    .block,.hero,.distcard,.note,.tile,.methodbox{box-shadow:none !important}
+    .smain{padding:9px 0}
+    .lt td,.prow{padding-top:9px;padding-bottom:9px}
+    a[href]:after{content:""}
+    .foot{margin-top:20px}
+
+    /* ADDED: grid tracks sized for the printed line rather than the screen.
+       An A4 page at these margins is roughly 700 CSS pixels of content, so the
+       screen's 118/92/78 fixed columns leave the destination cell cramped and
+       waste the right-hand edge. Narrower numeric columns give the label the
+       room, which is what actually needs it. */
+    .colhead,.smain,.l2row,.l3row{
+      grid-template-columns:1fr 84px 56px 54px !important;gap:9px !important}
+    .colhead{padding:8px 14px !important}
+    .pgrid{grid-template-columns:20px 1fr 80px 58px 62px !important;gap:9px !important}
+    .lvl2{padding-left:18px !important;margin-left:5px !important}
+    .lvl3{padding-left:16px !important;margin-left:4px !important}
+    .dest .nm{font-size:12px}
+    .l2row .dest .nm,.l3row .dest .nm{font-size:11px}
+    .dest .lvlmark{width:20px}
+    .pctcell{font-size:11px}
+    .volcell{font-size:10px}
+
+    /* Long slugs are the norm on this site; let them wrap instead of forcing
+       the table wider than the page. */
+    .pgurl,.psub{overflow-wrap:anywhere}
+
+    /* Badges, bars and the loss-rate colours carry meaning, so keep them when
+       the browser would otherwise drop backgrounds to save ink. */
+    body,.cls,.bar,.bar i,.fill,.lossp,.note,.contrast{
+      -webkit-print-color-adjust:exact;print-color-adjust:exact}
+  }
+  /* Scoped to `screen` on purpose. Unscoped, this rule also
+     matches print, because an A4 print viewport is about 794 CSS pixels wide.
+     Every grid on the page therefore collapsed to a single column in the PDF:
+     each tree row became four stacked lines and each program row five, which
+     turned a four-page report into fifteen. */
+  @media screen and (max-width:960px){ .dgrid,.method,.tiles{grid-template-columns:1fr} .pgrid{grid-template-columns:1fr} .smain,.l2row,.l3row,.colhead{grid-template-columns:1fr} }
+
+  /* ------------------------------------------------------------------ */
+  /* States that only show up on real data: a metric that fell, a figure */
+  /* the data cannot support, a bloc of traffic set aside.               */
+  /* ------------------------------------------------------------------ */
+
+  /* A headline can go down as well as up. */
+  .up{color:var(--green);font-weight:500}
+  .down{color:var(--red);font-weight:500}
+
+  /* Used wherever a real number is unavailable and saying so is the point:
+     a prior window with too little history, a branch under the volume floor,
+     a page with too few continuers to name a next step. */
+  .muted{color:var(--muted-2)}
+
+  /* Traffic-quality note. Same shape as .note but flagged, because it changes
+     how every number above it should be read. */
+  .note.quality{border-color:#E4D3C0;background:#FDF8F2}
+
+  /* Sankey. Drawn from the same rollup as the tree table below it: the table
+     carries the numbers, this carries the shape. */
+  .sankeywrap{padding:16px 22px 4px;border-bottom:1px solid var(--line)}
+  .sankey{width:100%;height:auto;display:block;overflow:visible}
+  .sankey text{font-family:'IBM Plex Mono';fill:var(--slate)}
+  .sankey .sk-head{font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;
+    fill:var(--muted-2)}
+  .sankey .sk-lbl{font-size:10.5px}
+  .sankey .sk-lbl.sk-exit{fill:var(--red)}
+  .sankey .sk-num{fill:var(--muted-2)}
+  .sankey rect{shape-rendering:crispEdges}
+  .sankey path{transition:fill-opacity .12s}
+  .sankey path:hover{fill-opacity:.62!important}
+  .skcap{font-size:11px;color:var(--muted);line-height:1.5;max-width:74ch;
+    margin:10px 0 12px}
+
+  @media print{
+    /* Hover is meaningless on paper and the ribbons must not wash out. */
+    .sankey path{fill-opacity:.45!important}
+    .sankeywrap{break-inside:avoid;page-break-inside:avoid;padding:12px 14px 2px}
+    /* SVG font sizes are user units, so they shrink with the viewBox. The
+       diagram is authored at 1040 units and prints at roughly 700, so labels
+       are bumped here to land back at a readable size on paper. */
+    .sankey .sk-lbl{font-size:14px}
+    .sankey .sk-head{font-size:12px}
+    .skcap{font-size:9.5px;margin:6px 0 8px}
+  }
+
+  /* Shown in place of the diagram when the filtered flow is too thin to draw
+     honestly. Same treatment as a note, not an error: the filters are valid,
+     there just are not enough people behind them. */
+  .sk-thin{font-size:12.5px;color:var(--slate);background:#FBFAF8;
+    border:1px dashed var(--line);border-radius:10px;padding:16px 18px;
+    line-height:1.6;max-width:78ch}
+  .sk-thin b{font-family:'IBM Plex Mono'}
+
+  /* Chips carry a question to the clipboard, so they have to look pressable.
+     They carry a click, so they have to look pressable. */
+  .chip{cursor:pointer;transition:border-color .12s,color .12s}
+  .chip:hover{border-color:var(--ember);color:var(--ink)}
+
+  /* Filter row containment.
+     A <select> sizes itself to its widest option, and as a flex item with the
+     default min-width:auto it cannot shrink below that. The option labels
+     here carry the URL as well as the name, and one long slug is enough to
+     push the select straight through the rounded box.
+     The labels are also clipped in JS — this is the half that holds no matter
+     what ends up in the data. */
+  .filters > div{min-width:0;max-width:100%}
+  .filters .f-entry{flex:1 1 300px;min-width:0}
+  .filters .f-entry .dd{width:100%}
+  .filters .f-narrow .dd{max-width:190px}
+  .dd{max-width:100%;min-width:0;white-space:nowrap;overflow:hidden;
+    text-overflow:ellipsis;padding-right:28px}
+  /* Keep reset on the same line as the selects rather than wrapping alone. */
+  .filters .reset{align-self:flex-end;padding-bottom:7px;white-space:nowrap}
+
+  /* Section swatch in the scoreboard, matching the colour that section gets in
+     the Sankey. Colours are hashed from the section name, not assigned, so the
+     two views agree without a shared palette to maintain. */
+  .secdot{display:inline-block;width:8px;height:8px;border-radius:2px;
+    margin-right:7px;vertical-align:1px}
+  .pname code,.note code{font-family:'IBM Plex Mono';font-size:.92em;
+    background:#F4F1EC;border-radius:4px;padding:1px 5px}
+
+  /* Answer panel under the question box. Only visible once something has been
+     asked, or when the page has to explain that it cannot answer. */
+  .answer{background:var(--card);border:1px solid var(--line);border-radius:13px;
+    padding:16px 18px;margin-top:11px;font-size:13px;line-height:1.6}
+  .answer.note{background:#FBFAF8;border-style:dashed;color:var(--slate)}
+  .answer code{font-family:'IBM Plex Mono';font-size:.92em;background:#F4F1EC;
+    border-radius:4px;padding:1px 5px}
+  .a-q{font-family:'IBM Plex Mono';font-size:10.5px;letter-spacing:.06em;
+    text-transform:uppercase;color:var(--muted-2);margin-bottom:8px}
+  .a-sum{font-size:14px;line-height:1.6}
+  .a-wait{color:var(--muted-2);font-size:12.5px}
+  .a-note{margin-top:10px;font-size:11.5px;color:var(--muted);white-space:pre-line}
+  .a-tbl{margin-top:12px}
+  .a-tbl th{font-size:9.5px}
+  .a-tbl td{font-size:12px;padding-top:7px;padding-bottom:7px}
+  .a-sql{margin-top:11px}
+  .a-sql summary{font-family:'IBM Plex Mono';font-size:10.5px;color:var(--muted-2);
+    cursor:pointer;list-style:none}
+  .a-sql summary::-webkit-details-marker{display:none}
+  .a-sql summary:before{content:'▸ '}
+  .a-sql[open] summary:before{content:'▾ '}
+  .a-sql pre{margin-top:8px;padding:12px 14px;background:#FBFAF8;
+    border:1px solid var(--line);border-radius:9px;overflow-x:auto;
+    font-family:'IBM Plex Mono';font-size:11px;line-height:1.55;color:var(--slate)}
+  button.send{border:0;cursor:pointer}
+  button.send:disabled{opacity:.45;cursor:default}
+
+  @media print{
+    /* The question box is a tool, not part of the document. The answer stays
+       if one is on screen: it is why the reader printed the page. */
+    .answer:empty,.answer.note{display:none!important}
+    .a-sql{display:none!important}
+  }
+
+  /* The agent replies in markdown, so the answer panel styles prose. */
+  .a-md p{margin:0 0 10px}
+  .a-md p:last-child{margin-bottom:0}
+  .a-md ul{margin:6px 0 10px 18px}
+  .a-md li{margin-bottom:4px}
+  .a-md b{font-weight:600}
+  .a-err{color:var(--red);font-size:13px;line-height:1.6}
+  .a-meta{margin-top:10px;font-family:'IBM Plex Mono';font-size:10px;
+    color:var(--muted-2)}
+  .a-wait .dots{font-family:'IBM Plex Mono';color:var(--muted-2)}

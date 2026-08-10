@@ -41,33 +41,9 @@ You are a pipe, not an analyst. The customer reads the report directly.
    - If empty: the report runs across every site in the bucket. Pass NO `--site-id` flag to `staircase.py`.
    - If non-empty: filter events to that site. Pass `--site-id <value>` to `staircase.py`. The site ID itself shows up in the report's `Site ID filter:` line, so the report stays identifiable without a separate header label.
 
-2. **Try to ensure a full 60 days of coverage, then compute windows from what's actually on disk.** The DPL pull is incremental, and a customer's cache may start well after the date the report was requested. Using a fixed `today - 30d` window can land the prior window entirely before the data starts, producing a report where every prior count is 0 and every row is labeled "new". Always anchor on what's on disk.
+2. **Top up the cache, then compute windows from what's actually on disk.** A customer's cache may start well after the date the report was requested. Using a fixed `today - 30d` window can land the prior window entirely before the data starts, producing a report where every prior count is 0 and every row is labeled "new". Always anchor on what's on disk.
 
-   First, attempt to pull the target 60-day range. `pull_parsely_dpl.py` is incremental: it checks the lake for each day's parquet partition and only fetches missing days, so already-synced customers pay milliseconds, fresh onboards pay the full pull once.
-
-   When the site ID filter is non-empty (single-site mode), pass `--site <site-id>` so only that site's partition is synced. When the site ID filter is empty (all-sites mode), omit `--site` so the full bucket is synced.
-
-   ```bash
-   # Target range: 60 days ending yesterday. Use Python for cross-platform date math.
-   read target_start target_end < <(python3 -c "
-   from datetime import date, timedelta
-   start = date.today() - timedelta(days=60)
-   end = date.today() - timedelta(days=1)
-   print(start.strftime('%Y-%m-%d'), end.strftime('%Y-%m-%d'))
-   ")
-   # Single-site pull (when site-id provided):
-   "$plugin_python" "$plugin_root/scripts/db/pull_parsely_dpl.py" \
-     --bucket <bucket> --site <site-id> \
-     --start "$target_start" --end "$target_end" \
-     [--profile <profile>] || true
-   # All-sites pull (when no site-id):
-   "$plugin_python" "$plugin_root/scripts/db/pull_parsely_dpl.py" \
-     --bucket <bucket> \
-     --start "$target_start" --end "$target_end" \
-     [--profile <profile>] || true
-   ```
-
-   The trailing `|| true` is intentional: don't fail the report on auth lapse, S3 hiccup, or no-such-day. Fall through to whatever's in the lake.
+   Follow the `update-cache` skill to pull the latest data into the local lake. The pull is incremental, so already-synced customers pay milliseconds. If the pull fails (auth lapse, S3 hiccup), fall through to whatever is in the lake.
 
    Then probe the catalog for the earliest and latest day available, split the available span into two equal-size windows. In single-site mode filter by `site`; in all-sites mode query the whole lake:
 

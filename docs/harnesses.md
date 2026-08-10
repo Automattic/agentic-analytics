@@ -6,7 +6,7 @@ The plugin runs on several AI coding agents ("harnesses") from **one shared cont
 
 **Canonical content (shared verbatim by every harness):**
 
-- `skills/` – the source of truth. Each skill's `SKILL.md` holds the complete flow (setup, staircase report, cache refresh, employee-traffic detection, config reset). Skills are written harness-neutrally: they name actions and resolve the plugin root from whichever environment variable the harness sets (`CLAUDE_PLUGIN_ROOT`, `CURSOR_PLUGIN_ROOT`) with a documented fallback.
+- `skills/` – the source of truth. Each skill's `SKILL.md` holds the complete flow (setup, staircase report, journey report, cache refresh, employee-traffic detection, config reset). Skills are written harness-neutrally: they name actions and resolve the plugin root from whichever environment variable the harness sets (`CLAUDE_PLUGIN_ROOT`, `CURSOR_PLUGIN_ROOT`) with a documented fallback.
 - `commands/` – thin slash-command wrappers. Each command only maps a slash invocation (and its arguments) onto the corresponding skill. No flow logic lives here; on harnesses without slash commands, the skills are triggered conversationally and nothing is lost.
 - `scripts/` and `skills/*/scripts/` – Python (stdlib-only) that does the actual data work. Harness-independent by construction.
 

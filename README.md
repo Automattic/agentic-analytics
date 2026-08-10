@@ -126,7 +126,7 @@ These steps run inside Claude Code, and they're the same across platforms.
    /reload-plugins
    ```
 
-**How you'll know it worked:** Claude Code shows a confirmation, and the new commands `/agentic-analytics:init` and `/agentic-analytics:staircase` are available. Type `/help` to confirm they're listed.
+**How you'll know it worked:** Claude Code shows a confirmation, and the new commands `/agentic-analytics:init`, `/agentic-analytics:staircase`, and `/agentic-analytics:journey` are available. Type `/help` to confirm they're listed.
 
 The plugin updates automatically – when Automattic publishes a new version, Claude Code picks it up at the next launch.
 
@@ -242,7 +242,12 @@ You'll see the report in Terminal, plus a link to an HTML version you can open i
 
 ## What's possible today
 
-This is the first release of the plugin. Today it ships with one report (the staircase report described above). More capabilities are coming.
+This is the first release of the plugin. Today it ships with two reports:
+
+- **Staircase report** (described above) — how often your visitors come back: visitor tiers (1 visit / 2-4 / 5+), tier-to-tier transitions, and per-channel climb yield.
+- **Journey report** — how far into the site a single visit gets and where the site loses it: engagement depth, a three-level route tree with exit as a first-class branch, a loss map of pages that end visits, and a section scoreboard. Sections are derived from the URL path, so it runs against any site without setup.
+
+Run either in a few words — "Run the staircase report" or "Run the journey report" — or via the `/agentic-analytics:staircase` and `/agentic-analytics:journey` slash commands. More capabilities are coming.
 
 **Tell us what you want next.** If there's a question you wish you could ask Claude about your data, let your Parse.ly contact know. We're prioritizing what to build next based on what real customers ask for.
 

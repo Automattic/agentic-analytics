@@ -1,6 +1,6 @@
 {
   "name": "agentic-analytics",
-  "version": "0.9.4",
+  "version": "0.9.5",
   "description": "Audience-relationship analytics from Parse.ly DPL data",
   "author": {
     "name": "Automattic"
@@ -13,7 +13,8 @@
     "./skills/identify-employees",
     "./skills/refresh-cache",
     "./skills/update-cache",
-    "./skills/clear-configs"
+    "./skills/clear-configs",
+    "./skills/journey-report"
   ],
   "commands": [
     "./commands/init.md",
@@ -21,6 +22,7 @@
     "./commands/clear-configs.md",
     "./commands/identify-employees.md",
     "./commands/refresh-cache.md",
-    "./commands/update-cache.md"
+    "./commands/update-cache.md",
+    "./commands/journey.md"
   ]
 }

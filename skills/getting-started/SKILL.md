@@ -148,6 +148,15 @@ Welcoming, not robust. The user is a Parse.ly customer, so don't explain Parse.l
    > - `/agentic-analytics:staircase <site>` filters to one site (e.g. `your-site.com`).
    >
    > Or just ask in chat: "Run the staircase report."
+   >
+   > **Journey report** – how far into the site a single visit gets and where the site loses it. Shows engagement depth (the share of visits that reach depth 2+), a three-level route tree with exit as a first-class branch, a loss map of pages that end visits, and a scoreboard of the site's sections. Offers 7/30/60/90-day windows, each compared against the prior window of equal length.
+   >
+   > Two ways to run it:
+   >
+   > - `/agentic-analytics:journey` runs across every site in your bucket.
+   > - `/agentic-analytics:journey <site>` filters to one site (e.g. `your-site.com`).
+   >
+   > Or just ask in chat: "Run the journey report." or "Run the journey report for your-site.com."
 
 10. **Suggest a first thing to try.** Output verbatim:
 

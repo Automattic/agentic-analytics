@@ -34,6 +34,7 @@ OpenCode loads the plugin's skills; there are no slash commands here. Ask in pla
 - "Set up agentic analytics" – first-run onboarding (bucket name, AWS credentials, connectivity check)
 - "Run the staircase report" – the audience-relationship report
 - "Run the staircase report for your-site.com" – filtered to one site
+- "Run the journey report" – how far into the site a visit gets and where it ends
 - "Refresh the analytics cache" – wipe and re-pull the local data cache
 - "Clear the agentic analytics configs" – reset setup
 

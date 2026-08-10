@@ -1,6 +1,6 @@
 {
   "name": "agentic-analytics",
-  "version": "0.9.4",
+  "version": "0.9.5",
   "description": "Audience-relationship analytics from Parse.ly DPL data",
   "type": "module",
   "main": ".opencode/plugins/agentic-analytics.js",

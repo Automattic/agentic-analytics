@@ -124,7 +124,7 @@ scripts/                           # SHARED, cross-skill code
 `skills/<name>/SKILL.md` hold the orchestration prompts (the step-by-step flow). `commands/*.md` are thin slash-command entry points that invoke the matching skill and follow it end to end. They are **not 1:1** by name:
 
 - `init` is the command that invokes the `getting-started` skill (the skill is the canonical home; `getting-started` has no command named after it).
-- `staircase` \u2192 `staircase-report`, `refresh-cache` \u2192 `refresh-cache`, `identify-employees` \u2192 `identify-employees`, `clear-configs` \u2192 `clear-configs`.
+- `staircase` \u2192 `staircase-report`, `journey` \u2192 `journey-report`, `refresh-cache` \u2192 `refresh-cache`, `identify-employees` \u2192 `identify-employees`, `clear-configs` \u2192 `clear-configs`.
 
 ### Placement rule
 

@@ -2,7 +2,7 @@
   "name": "agentic-analytics",
   "displayName": "Agentic Analytics",
   "description": "Audience-relationship analytics from Parse.ly DPL data",
-  "version": "0.9.4",
+  "version": "0.9.5",
   "author": {
     "name": "Automattic"
   },
